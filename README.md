@@ -1,24 +1,50 @@
-# Sticky
+<div align="center">
+  <img src="assets/icons/cat.png" alt="Sticky logo" width="84" height="84" />
+  <h1>Sticky</h1>
+  <p>
+    <strong>Edge-docked sticky notes and checklists in one lightweight native Windows app.</strong>
+  </p>
+  <p>
+    <a href="dist/Sticky-Preview.zip"><img src="https://img.shields.io/badge/version-0.4.0_preview-7750B7" alt="Version 0.4.0 preview" /></a>
+    <img src="https://img.shields.io/badge/platform-Windows_10%20%7C%2011-0284C7" alt="Windows 10 | 11" />
+    <img src="https://img.shields.io/badge/.NET_Framework-4.x_%2B_WPF-512BD4" alt=".NET Framework 4.x + WPF" />
+    <img src="https://img.shields.io/badge/storage-local--first-22C55E" alt="Local-first" />
+  </p>
+  <p>
+    <a href="https://github.com/sponsors/neutron420"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=plastic&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
+    <a href="https://www.buymeacoffee.com/RiteshSingh"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=plastic&logo=buymeacoffee&logoColor=000000" alt="Buy Me a Coffee" /></a>
+  </p>
+  <p>
+    <a href="dist/Sticky-Preview.zip">Download (Windows)</a> ·
+    <a href="#building-from-source">Build from Source</a> ·
+    <a href="#support">Support</a>
+  </p>
+</div>
 
-A lightweight Windows tray app for quick edge-docked notes, inspired by [Notic](https://www.usenotic.xyz/) (through 1.3.2). Hover the slim glowing capsule strip on any screen edge to fan out your tabs, click a tab to write, and get back to work.
+<p align="center">
+  <img src="docs/screenshots/preview.png" alt="Sticky floating note editor" width="420" />
+  <br />
+  <img src="docs/screenshots/library.png" alt="Sticky two-pane notes library" width="760" />
+</p>
 
-**Start** by extracting the [portable ZIP](dist/Sticky-Preview.zip) and opening `Sticky.exe`, or running [Sticky.exe](dist/Sticky/Sticky.exe) with its `assets` folder beside it. Run `./scripts/Install-Sticky.ps1` to add Sticky to Windows Search, the Start Menu, and **Settings → Apps → Installed apps**.
+## Features
 
-![Sticky note editor](docs/screenshots/preview.png)
-
-## Features (0.4.0 preview)
-
-| Area | Highlights |
+| Area | Capabilities |
 | --- | --- |
-| Edge deck | Slim glowing capsule strip flush on right/left/bottom edges, drag-to-reorder tabs, Shift/cross-drag to dock with edge highlight guides, wheel scroll, drag-and-drop capture (text, URLs, `.txt`/`.md` files), empty-strip `+` click, monitor hot-plug rebuild |
-| Writing | Floating resizable notes with **multi-note pinning**, eight pastel colours, six fonts (default Patrick Hand) with live preview, adaptive dark paper, inline **Find (`Ctrl+F`)**, slim auto scrollbar, clickable **`Ctrl+Click` URLs**, inline failed-save warning, **3 plain-text templates** |
-| Checklists | Type `[] ` or press `Ctrl+Enter` / `Ctrl+Shift+T`, rounded rendered checkboxes with wrapped strikethrough, click-to-toggle, auto-continue on Enter, live `done/total` counter, one-click **Carry over unchecked tasks**, clean tab/library labels |
-| Privacy & startup | Optional **Start Sticky with Windows** toggle and **Hide notes from screen sharing & screenshots** (`SetWindowDisplayAffinity`) |
-| Library & recovery | Two-pane XAML library with Lucide vector icons, full-text search, `All` / `Active` / `Archived` / `Tasks` filters, multi-select actions, duplicate, archive/restore, word count, 10-second undo surviving relaunch, Markdown import/export (`- [ ]`, `- [x]`, `- [X]`), JSON merge & backup |
-| Sync | Opt-in folder sync (e.g. OneDrive) with 15-second checks, manual **Sync now**, conflict copies, **history retention pruning** (`7`/`30`/`90` days or all), and optional **AES-256 + HMAC passphrase encryption** |
-| Licensing, installer & updates | Polar lifetime licence (3 PCs, `valid` + `status` verification, friendly 403/404 errors, non-personal PC label, DPAPI cache, `Ctrl+C/V/X/A` key box), Inno Setup installer script (`scripts/Sticky.iss`), optional Authenticode signing hooks, and signed HTTPS update checks |
+| **Edge deck** | Slim glowing capsule strip flush on right, left, or bottom edges across every display; drag tabs to reorder, Shift/cross-drag to dock with edge guides, wheel scroll, drag-and-drop capture (text, URLs, `.txt`/`.md` files), monitor hot-plug rebuild |
+| **Writing** | Floating resizable notes with multi-note pinning, eight pastel colours, six fonts (default Patrick Hand) with live preview, adaptive dark paper, inline Find (`Ctrl+F`), slim auto scrollbar, safe `Ctrl+Click` URLs, failed-save header banner |
+| **Checklists & templates** | Type `[] ` or press `Ctrl+Enter` / `Ctrl+Shift+T` for rounded checkboxes with wrapped strikethrough, Enter auto-continue, live `done/total` counter, one-click **Carry over unchecked tasks**, and 3 plain-text templates (**Daily priorities**, **Meeting notes**, **Debug scratchpad**) |
+| **Privacy & startup** | Optional **Start Sticky with Windows** toggle and **Hide notes from screen sharing & screenshots** (`SetWindowDisplayAffinity`) across decks, notes, library, and settings |
+| **Library & recovery** | Two-pane XAML library with native Lucide vector icons, full-text search, `All` / `Active` / `Archived` / `Tasks` filters, multi-select actions, duplicate, archive/restore, word count, 10-second undo surviving restart, Markdown import/export (`- [ ]`, `- [x]`, `- [X]`), JSON merge & backups |
+| **Sync** | Opt-in folder sync (e.g. OneDrive) with 15-second checks, manual **Sync now**, conflict copies, configurable history retention (`7`/`30`/`90` days or keep all), and optional **AES-256-CBC + HMAC-SHA256** passphrase encryption |
+| **Licensing & updates** | Separate paid build path using Polar lifetime licences (3 PCs, `valid` + `status` verification, DPAPI cache, offline read/edit/export), Inno Setup installer script (`scripts/Sticky.iss`), Authenticode signing hooks, and signed HTTPS update checks |
 
-![Sticky two-pane library](docs/screenshots/library.png)
+## Highlights
+
+- **Tiny, native Windows app (WPF + .NET Framework 4.x):** no Electron, Chromium, or external runtime dependencies—compiles to a single ~228 KB executable beside its bundled font asset.
+- **Zero visual clutter:** warm pastel paper, custom rounded controls, crisp native Lucide vector icons (`src/UI/Icons.cs`), and an unobtrusive frosted capsule edge strip that never steals focus.
+- **Local-first by default:** notes stay in `%LOCALAPPDATA%\Sticky\notes.json` (with `.bak` backup) and optional custom local folder redirection—no account, no ads, no telemetry.
+- **Windows-ready UX:** Start Menu, Windows Search, and **Settings → Apps → Installed apps** registration via `scripts/Install-Sticky.ps1` (per-user, no admin required).
 
 ## Shortcuts
 
@@ -30,32 +56,51 @@ A lightweight Windows tray app for quick edge-docked notes, inspired by [Notic](
 | `Ctrl+Alt+H` | Hide or show notes and tabs (global, remappable) |
 | `Ctrl+Alt+O` | Reopen last active note (global, remappable) |
 | `Ctrl+Enter` / `Ctrl+Shift+T` | Add or toggle checkbox |
-| `Ctrl+F` | Find inside the open note or library (`Enter` / `Shift+Enter` / `F3` to navigate) |
+| `Ctrl+F` | Find inside open note or library (`Enter` / `Shift+Enter` / `F3`) |
 | `Ctrl+Click` | Open `http://` or `https://` link in browser |
 | `Esc` | Close find bar, active note, or library |
 | `Ctrl+,` / `Ctrl+Q` | Settings / Quit Sticky (when a Sticky window is focused) |
 
-## Project layout
+## Getting Started
+
+Download or extract [Sticky-Preview.zip](dist/Sticky-Preview.zip) and run `Sticky.exe` with the `assets` folder beside it, or register it in Windows Search, Start Menu, and Installed Apps:
+
+```powershell
+.\scripts\Install-Sticky.ps1
+```
+
+To unregister Sticky (and remove its startup entry) without deleting your notes in `%LOCALAPPDATA%\Sticky`:
+
+```powershell
+.\scripts\Install-Sticky.ps1 -Uninstall
+```
+
+## Building from Source
+
+Requirements:
+
+- Windows 10/11 with .NET Framework 4.x (`csc.exe`) and WPF (installed with Windows).
+- Windows PowerShell 5.1 or PowerShell 7 (no package restore needed).
+- Optional: Inno Setup 6 for `-Installer` and Windows SDK `signtool.exe` for code signing.
+
+```powershell
+.\scripts\Build-Sticky.ps1 -Test -Package
+```
+
+See [Building and testing](docs/Development.md) for Polar paid build flags (`-Organization`, `-Benefit`, `-SupportEmail`), installer generation (`-Installer`), Authenticode signing (`-CertThumbprint` / `-PfxPath`), and update feeds.
+
+## Project Layout
 
 | Directory | Purpose |
 | --- | --- |
 | [dist](dist/) | Windows preview executable and portable ZIP release |
-| [docs](docs/) | User guide, build docs, release status and rendered screenshots |
-| [src/Core](src/Core/) | Lifecycle, saved data, startup/privacy Win32 helpers, templates, tray menu and hotkeys |
-| [src/UI](src/UI/) | Lucide vector icons, edge deck with drop capture, multi-note editor, task/URL overlay, library, controls and settings |
-| [src/Services](src/Services/) | Encrypted/pruned folder sync, merge, Markdown export, hardened Polar licensing and signed updates |
-| [assets](assets/) | Cat icon, Patrick Hand typeface and SIL OFL 1.1 licence |
-| [scripts](scripts/) | Build, sign, Inno Setup installer (`Sticky.iss`), registration (`Install-Sticky.ps1`) and formatting scripts |
+| [docs](docs/) | User guide, build docs, release status, and rendered screenshots |
+| [src/Core](src/Core/) | Lifecycle, saved data, startup/privacy helpers, templates, tray menu, and hotkeys |
+| [src/UI](src/UI/) | Lucide icons, edge deck with drop capture, multi-note editor, task/URL overlay, library, and settings |
+| [src/Services](src/Services/) | Encrypted/pruned folder sync, merge, Markdown export, Polar licensing, and signed updates |
+| [assets](assets/) | Cat logo/icon, Patrick Hand typeface, and SIL OFL 1.1 font licence |
+| [scripts](scripts/) | Build, signing, Inno Setup installer (`Sticky.iss`), registration (`Install-Sticky.ps1`), and formatting scripts |
 | [tests](tests/) | Isolated Windows smoke tests (`PREVIEW` and `PAID` modes) |
-
-## Build and install
-
-```powershell
-./scripts/Build-Sticky.ps1 -Test -Package
-./scripts/Install-Sticky.ps1
-```
-
-See [Building and testing](docs/Development.md) for Polar paid build flags, Inno Setup (`-Installer`), Authenticode signing (`-CertThumbprint` / `-PfxPath`), and update feeds.
 
 ## Documentation
 
@@ -63,4 +108,23 @@ See [Building and testing](docs/Development.md) for Polar paid build flags, Inno
 - [Building and testing](docs/Development.md)
 - [Release status](docs/Release-Status.md)
 
-The preview build is unlocked, unsigned, and intended for testing. No landing page or hosted update feed is included.
+## Support
+
+If Sticky helps your daily workflow, consider supporting development:
+
+<p>
+  <a href="https://github.com/sponsors/neutron420"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=plastic&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
+  <a href="https://www.buymeacoffee.com/RiteshSingh"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=plastic&logo=buymeacoffee&logoColor=000000" alt="Buy Me a Coffee" /></a>
+</p>
+
+## Fonts & Notes
+
+Sticky bundles [Patrick Hand](assets/fonts/OFL.txt) by Patrick Wagesreiter under the SIL Open Font License 1.1. The preview build is unlocked, unsigned, and intended for testing.
+
+---
+
+<div align="center">
+
+Built by **Ritesh Kumar Singh** ([@neutron420](https://github.com/neutron420)) · Windows Desktop · Sticky `0.4.0`
+
+</div>

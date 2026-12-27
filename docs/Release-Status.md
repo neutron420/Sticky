@@ -1,6 +1,6 @@
 # Sticky 0.4.0 preview
 
-Compared against the [Notic product page](https://www.usenotic.xyz/), [Help](https://www.usenotic.xyz/help), [Privacy](https://www.usenotic.xyz/privacy), and [published releases through 1.3.2](https://www.usenotic.xyz/release-notes), plus Windows-specific usability enhancements.
+Status overview for the current Windows desktop build of Sticky (`0.4.0`).
 
 | Area | Implementation | Verification |
 | --- | --- | --- |
