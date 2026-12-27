@@ -1,0 +1,8 @@
+/artifacts/
+/dist/
+*.user
+*.suo
+.vs/
+*.pfx
+*.key
+.env
