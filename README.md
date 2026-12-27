@@ -7,7 +7,7 @@
   <p>
     <a href="dist/Sticky-Preview.zip"><img src="https://img.shields.io/badge/version-0.4.0_preview-7750B7" alt="Version 0.4.0 preview" /></a>
     <img src="https://img.shields.io/badge/platform-Windows_10%20%7C%2011-0284C7" alt="Windows 10 | 11" />
-    <img src="https://img.shields.io/badge/.NET_Framework-4.x_%2B_WPF-512BD4" alt=".NET Framework 4.x + WPF" />
+    <img src="https://img.shields.io/badge/C%23-.NET_4.x_%2B_WPF-512BD4?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyIDMuMyA3djEwTDEyIDIybDguNy01VjdMMTIgMnptMCA1LjRjMS43IDAgMy4yLjkgNCAyLjNsLTEuOSAxLjFjLS40LS43LTEuMi0xLjItMi4xLTEuMi0xLjQgMC0yLjUgMS4xLTIuNSAyLjRzMS4xIDIuNCAyLjUgMi40Yy45IDAgMS43LS41IDIuMS0xLjJsMS45IDEuMWMtLjggMS40LTIuMyAyLjMtNCAyLjMtMi42IDAtNC42LTItNC42LTQuNlM5LjQgNy40IDEyIDcuNHptNC44IDIuOWguN3YxLjFoLjl2LS45aC43di45aC42di43aC0uNnYuOGguNnYuN2gtLjZ2LjloLS43di0uOWgtLjl2LjloLS43di0uOWgtLjZ2LS43aC42di0uOGgtLjZ2LS43aC42di0xLjF6bS43IDEuOHYuOGguOXYtLjhoLS45eiIvPjwvc3ZnPg%3D%3D" alt="C# .NET Framework 4.x + WPF" />
     <img src="https://img.shields.io/badge/storage-local--first-22C55E" alt="Local-first" />
   </p>
   <p>
@@ -20,12 +20,6 @@
     <a href="#support">Support</a>
   </p>
 </div>
-
-<p align="center">
-  <img src="docs/screenshots/preview.png" alt="Sticky floating note editor" width="420" />
-  <br />
-  <img src="docs/screenshots/library.png" alt="Sticky two-pane notes library" width="760" />
-</p>
 
 ## Features
 
