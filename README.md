@@ -100,6 +100,7 @@ See [Building and testing](docs/Development.md) for Polar paid build flags (`-Or
 
 - [User guide](docs/User-Guide.md)
 - [Building and testing](docs/Development.md)
+- [Polar licensing plan](docs/Polar-Licensing-Plan.md)
 - [Release status](docs/Release-Status.md)
 
 ## Support

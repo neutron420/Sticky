@@ -37,7 +37,7 @@ Pass `-Uninstall` to remove all three entries and any `Run\Sticky` startup entry
 
 ## Paid distribution
 
-Configure a Polar one-time product with a non-expiring licence benefit, a 3-device activation limit, and customer deactivation enabled. Pass the public IDs via `-Organization` and `-Benefit`. Never ship the unlocked preview as the paid executable.
+Configure a Polar one-time product with a non-expiring licence benefit, a 3-device activation limit, and customer deactivation enabled. See [Polar licensing plan](Polar-Licensing-Plan.md) for the full checkout, key delivery, and test checklist. Pass the public IDs via `-Organization` and `-Benefit`. Never ship the unlocked preview as the paid executable.
 
 Sticky calls Polar’s public `/v1/customer-portal/license-keys/{validate,activate,deactivate}` endpoints (no client secret needed), checks both HTTP status and `valid == true` / `status == "granted"`, labels activations with a non-personal Windows OS + short hash tag, and caches activation via current-user Windows DPAPI. Test checkout delivery, activation, 3-PC cap, deactivation, portal recovery, offline launch, and refund revocation before accepting payments.
 
