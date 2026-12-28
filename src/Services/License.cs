@@ -111,6 +111,9 @@ partial class Sticky
         license = t;
     }
 
+#if TEST
+    static Func<string,Dictionary<string,string>,Dictionary<string,object>> testPolar;
+#endif
     static async Task<Dictionary<string, object>> Post(string method, Ticket t)
     {
         var payload = new Dictionary<string, string>
@@ -124,12 +127,41 @@ partial class Sticky
             payload.Add("activation_id", t.Id);
         if (method == "validate")
             payload.Add("benefit_id", Config.Benefit);
+#if TEST
+        if (testPolar == null) throw new InvalidOperationException("Network disabled in tests");
+        return await Task.FromResult(testPolar(method, payload));
+#else
         using (var c = new WebClient())
         {
             c.Headers["Content-Type"] = "application/json";
             string result = await c.UploadStringTaskAsync(new Uri("https://api.polar.sh/v1/customer-portal/license-keys/" + method), "POST", json.Serialize(payload));
             return method == "deactivate" ? null : json.Deserialize<Dictionary<string, object>>(result);
         }
+#endif
+    }
+
+    static async Task ChangeActivation(string input)
+    {
+        if (license != null)
+        {
+            await Post("deactivate", license);
+            Store(null);
+            return;
+        }
+        string raw = input.Trim();
+        if (raw.Length == 0)
+            throw new InvalidOperationException("Paste your licence key first.");
+        var ticket = new Ticket { Key = raw, Checked = DateTime.UtcNow.Ticks };
+        if (!IsValidationSuccess(await Post("validate", ticket)))
+            throw new InvalidOperationException("That key is invalid, expired, or has been revoked.");
+        var result = await Post("activate", ticket);
+        if (result == null || !result.ContainsKey("id") || string.IsNullOrWhiteSpace(Convert.ToString(result["id"])))
+            throw new InvalidOperationException("Polar did not return an activation ID.");
+        ticket.Id = Convert.ToString(result["id"]);
+        try { Store(ticket); return; }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e.Message); }
+        try { await Post("deactivate", ticket); } catch { }
+        throw new IOException("Could not save activation on this PC.");
     }
 
     static string FriendlyLicenseError(Exception ex)
@@ -232,45 +264,9 @@ partial class Sticky
             button.IsEnabled = false;
             try
             {
-                if (license == null)
-                {
-                    string raw = key.Text.Trim();
-                    if (raw.Length == 0)
-                        throw new InvalidOperationException("Paste your licence key first.");
-                    var ticket = new Ticket
-                    {
-                        Key = raw,
-                        Checked = DateTime.UtcNow.Ticks
-                    };
-                    var validation = await Post("validate", ticket);
-                    if (!IsValidationSuccess(validation))
-                        throw new InvalidOperationException("That key is invalid, expired, or has been revoked.");
-                    var result = await Post("activate", ticket);
-                    if (result == null || !result.ContainsKey("id"))
-                        throw new InvalidOperationException("Polar did not return an activation ID.");
-                    ticket.Id = Convert.ToString(result["id"]);
-                    bool saved = false;
-                    try
-                    {
-                        Store(ticket);
-                        saved = true;
-                    }
-                    catch { }
-
-                    if (!saved)
-                    {
-                        try { await Post("deactivate", ticket); } catch { }
-                        throw new IOException("Could not save activation on this PC.");
-                    }
-                }
-                else
-                {
-                    await Post("deactivate", license);
-                    Store(null);
-                }
-
-                Window.GetWindow(p).Close();
-                Settings();
+                await ChangeActivation(key.Text);
+                var owner = Window.GetWindow(p);
+                if (owner != null) { owner.Close(); Settings(); }
             }
             catch (Exception ex)
             {

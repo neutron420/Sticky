@@ -12,6 +12,16 @@ static class Icons
     static readonly Dictionary<string, string> Paths = new Dictionary<string, string>
     {
         { "plus", "M5 12h14 M12 5v14" },
+        { "writing", "M4 20l4.5-1L21 6.5 17.5 3 5 15.5z M15 5.5l3.5 3.5" },
+        { "keys", "M2 5h20v14H2z M6 9h.2 M10 9h.2 M14 9h.2 M18 9h.2 M6 12h.2 M10 12h.2 M14 12h.2 M18 12h.2 M8 15h8" },
+        { "templates", "M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z" },
+        { "library", "M4 4v16 M8 4v16 M12 4v16 M16 5l4 15" },
+        { "cloud", "M7 18h11a4.5 4.5 0 0 0 0-9A7 7 0 0 0 4.5 10 4.2 4.2 0 0 0 7 18z" },
+        { "plug", "M8 3v5 M16 3v5 M5 8h14v2a7 7 0 0 1-14 0z M12 17v4" },
+        { "info", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 11v5 M12 7h.01" },
+        { "page", "M5 3h10l4 4v14H5z M14 3v5h5" },
+        { "calendar", "M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4" },
+        { "code", "M8 6l-6 6 6 6 M16 6l6 6-6 6" },
         { "x", "M18 6 6 18 M6 6l12 12" },
         { "list", "M3 6h.01 M3 12h.01 M3 18h.01 M8 6h13 M8 12h13 M8 18h13" },
         { "list-checks", "M3 17l2 2 4-4 M3 7l2 2 4-4 M13 6h8 M13 12h8 M13 18h8" },
@@ -88,5 +98,21 @@ static class Icons
         if (path == null) return;
         path.Stroke = stroke;
         if (fill != null) path.Fill = fill;
+    }
+
+    public static ImageSource AgentLogo(string name)
+    {
+        using (var stream = typeof(Icons).Assembly.GetManifestResourceStream("agent-" + name + ".png"))
+        {
+            if (stream == null)
+                return null;
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
     }
 }

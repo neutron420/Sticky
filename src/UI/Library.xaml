@@ -81,8 +81,13 @@
           <Image Name="Logo" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock Text="Sticky" Margin="9,0" VerticalAlignment="Center" FontSize="20" FontWeight="SemiBold"/>
         </StackPanel>
-        <Button Name="NewNote" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#302B36"
-                Foreground="White" FontWeight="SemiBold" Padding="12,8" ToolTip="New note (Ctrl+N, right-click for templates)"/>
+        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#302B36" CornerRadius="8">
+          <StackPanel Orientation="Horizontal">
+            <Button Name="NewNote" Foreground="White" FontWeight="SemiBold" Padding="11,8" ToolTip="New note (Ctrl+N)"/>
+            <Border Background="#42FFFFFF" Width="1" Height="16"/>
+            <Button Name="Templates" Width="30" Padding="0" ToolTip="Choose a template"/>
+          </StackPanel>
+        </Border>
       </Grid>
       <Border DockPanel.Dock="Top" Name="Field" Background="White" BorderBrush="#E1DEE8" BorderThickness="1"
               CornerRadius="9" Margin="17,1,17,10" Height="38">

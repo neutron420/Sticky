@@ -305,20 +305,7 @@ partial class Sticky
             addBtn.MouseRightButtonUp += (s, e) =>
             {
                 e.Handled = true;
-                var tm = new ContextMenu();
-                Action<string, Action> addItem = (caption, action) =>
-                {
-                    var mi = new MenuItem { Header = caption, Padding = new Thickness(10, 6, 12, 6) };
-                    mi.Click += delegate { action(); };
-                    tm.Items.Add(mi);
-                };
-                addItem("Blank note", Create);
-                tm.Items.Add(new Separator());
-                addItem("Daily priorities", () => CreateFromTemplate(0));
-                addItem("Meeting notes", () => CreateFromTemplate(1));
-                addItem("Debug scratchpad", () => CreateFromTemplate(2));
-                tm.PlacementTarget = addBtn;
-                tm.IsOpen = true;
+                TemplateMenu(addBtn,null).IsOpen=true;
             };
             var libBtn = Icons.Button("list", 15, "All notes", Library, B("#36383B"), 26);
             libBtn.Margin = new Thickness(2);

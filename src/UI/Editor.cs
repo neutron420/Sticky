@@ -64,10 +64,111 @@ partial class Sticky
         }
     }
 
+    static readonly Dictionary<string, DispatcherTimer> streamTimers = new Dictionary<string, DispatcherTimer>();
+    static readonly Dictionary<string, string> streamTargets = new Dictionary<string, string>();
+    static readonly HashSet<string> animatingNotes = new HashSet<string>();
+
+    static void FinishStream(string noteId)
+    {
+        if (noteId == null || !streamTimers.ContainsKey(noteId))
+            return;
+        var timer = streamTimers[noteId];
+        string full = streamTargets[noteId];
+        streamTimers.Remove(noteId);
+        streamTargets.Remove(noteId);
+        timer.Stop();
+        if (openBodies.ContainsKey(noteId) && openNotes.ContainsKey(noteId))
+        {
+            var tb = openBodies[noteId];
+            var note = openNotes[noteId];
+            tb.Text = full;
+            tb.CaretIndex = tb.Text.Length;
+            tb.ScrollToEnd();
+            UpdateEditorHeader(openEditors[noteId], note, tb);
+        }
+        animatingNotes.Remove(noteId);
+    }
+
+    static void StreamNoteBody(Note n, string startText, string fullText)
+    {
+        if (n == null || !openBodies.ContainsKey(n.Id))
+            return;
+        FinishStream(n.Id);
+        if (data.Reduced || startText.Length >= fullText.Length || !fullText.StartsWith(startText, StringComparison.Ordinal))
+        {
+            var doneBox = openBodies[n.Id];
+            doneBox.Text = fullText;
+            doneBox.CaretIndex = doneBox.Text.Length;
+            doneBox.ScrollToEnd();
+            UpdateEditorHeader(openEditors[n.Id], n, doneBox);
+            return;
+        }
+        animatingNotes.Add(n.Id);
+        streamTargets[n.Id] = fullText;
+        var tb = openBodies[n.Id];
+        int pos = startText.Length;
+        tb.Text = startText;
+        tb.CaretIndex = pos;
+        tb.ScrollToEnd();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(18) };
+        streamTimers[n.Id] = timer;
+        timer.Tick += delegate
+        {
+            if (!openBodies.ContainsKey(n.Id))
+            {
+                FinishStream(n.Id);
+                return;
+            }
+            int step = Math.Min(3, fullText.Length - pos);
+            int next = pos + step;
+            if (next < fullText.Length && fullText[next - 1] == '\r' && fullText[next] == '\n')
+                next++;
+            pos = next;
+            tb.Text = fullText.Substring(0, pos);
+            tb.CaretIndex = pos;
+            tb.ScrollToEnd();
+            UpdateEditorHeader(openEditors[n.Id], n, tb);
+            if (pos >= fullText.Length)
+                FinishStream(n.Id);
+        };
+        timer.Start();
+    }
+
+    static int CheckboxIndexAtPoint(TextBox t, Point point)
+    {
+        if (t == null || t.Text.Length == 0)
+            return -1;
+        int k = t.GetCharacterIndexFromPoint(point, false);
+        if (k > 0 && "☐☑".Contains(t.Text[k - 1]))
+        {
+            Rect prev = t.GetRectFromCharacterIndex(k - 1, true);
+            if (!prev.IsEmpty && point.Y >= prev.Top && point.Y <= prev.Bottom && point.X <= prev.Right + 2)
+                k--;
+        }
+        if (k >= 0 && k < t.Text.Length && "☐☑".Contains(t.Text[k]))
+        {
+            Rect a = t.GetRectFromCharacterIndex(k, false);
+            Rect b = t.GetRectFromCharacterIndex(k, true);
+            if (!a.IsEmpty && !b.IsEmpty && point.Y >= a.Top && point.Y <= a.Bottom && point.X >= a.Left - 2 && point.X <= b.Right + 2)
+                return k;
+        }
+        return -1;
+    }
+
+    static void AnimateTaskLineAt(Note n, int lineStartCharIndex)
+    {
+        if (n == null || !openBodies.ContainsKey(n.Id))
+            return;
+        var grid = openBodies[n.Id].Parent as Grid;
+        if (grid != null && grid.Children.Count > 1 && grid.Children[1] is TaskOverlay)
+            ((TaskOverlay)grid.Children[1]).AnimateLineCheck(lineStartCharIndex);
+    }
+
     static void CloseSpecificNote(Note n, bool animate = false)
     {
         if (n == null || !openEditors.ContainsKey(n.Id))
             return;
+        FinishStream(n.Id);
         var old = openEditors[n.Id];
         openEditors.Remove(n.Id);
         openNotes.Remove(n.Id);
@@ -268,7 +369,7 @@ partial class Sticky
         body.Focus();
     }
 
-    static void Open(Note n, bool fromTab = false)
+    static void Open(Note n, bool fromTab = false, bool anchorToEdge = false)
     {
         if (n == null)
             return;
@@ -282,8 +383,11 @@ partial class Sticky
             active = n;
             body = existingBody;
             existingWin.Show();
-            existingWin.Activate();
-            existingBody.Focus();
+            if (!anchorToEdge)
+            {
+                existingWin.Activate();
+                existingBody.Focus();
+            }
             return;
         }
         bool hadAny = openEditors.Count > 0;
@@ -524,7 +628,8 @@ partial class Sticky
         t.Resources.Add(typeof(ScrollBar), ThinScrollBar);
         var writing = new Grid();
         writing.Children.Add(t);
-        writing.Children.Add(new TaskOverlay(t, card));
+        var overlay = new TaskOverlay(t, card) { ReducedMotion = () => data.Reduced };
+        writing.Children.Add(overlay);
         panel.Children.Add(writing);
         Action openFind = () =>
         {
@@ -545,6 +650,8 @@ partial class Sticky
         string shownLabel = n.Label();
         t.TextChanged += delegate
         {
+            if (animatingNotes.Contains(n.Id))
+                return;
             n.Body = t.Text;
             n.Touch();
             dirty = true;
@@ -561,22 +668,26 @@ partial class Sticky
         };
         t.MouseMove += (s, e) =>
         {
-            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-            if (!ctrl)
+            var point = e.GetPosition(t);
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
             {
-                t.Cursor = Cursors.IBeam;
-                return;
+                int idx = t.GetCharacterIndexFromPoint(point, false);
+                if (TaskOverlay.UrlAtIndex(t.Text, idx) != null)
+                {
+                    t.Cursor = Cursors.Hand;
+                    return;
+                }
             }
-            int idx = t.GetCharacterIndexFromPoint(e.GetPosition(t), false);
-            t.Cursor = TaskOverlay.UrlAtIndex(t.Text, idx) != null ? Cursors.Hand : Cursors.IBeam;
+            t.Cursor = CheckboxIndexAtPoint(t, point) >= 0 ? Cursors.Arrow : Cursors.IBeam;
         };
         t.PreviewMouseLeftButtonDown += (s, e) =>
         {
+            FinishStream(n.Id);
             var point = e.GetPosition(t);
-            int k = t.GetCharacterIndexFromPoint(point, false);
             if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
             {
-                string url = TaskOverlay.UrlAtIndex(t.Text, k);
+                int urlIdx = t.GetCharacterIndexFromPoint(point, false);
+                string url = TaskOverlay.UrlAtIndex(t.Text, urlIdx);
                 if (url != null)
                 {
                     e.Handled = true;
@@ -585,16 +696,17 @@ partial class Sticky
                     return;
                 }
             }
-            if (k > 0 && "☐☑".Contains(t.Text[k - 1]) &&
-                point.X <= t.GetRectFromCharacterIndex(k - 1, true).Right + 2)
-                k--;
-            if (k >= 0 && k < t.Text.Length && "☐☑".Contains(t.Text[k]))
+            int k = CheckboxIndexAtPoint(t, point);
+            if (k >= 0)
             {
                 e.Handled = true;
+                bool checking = t.Text[k] == '☐';
                 t.Focus();
                 t.Select(k, 1);
-                t.SelectedText = t.Text[k] == '☐' ? "☑" : "☐";
+                t.SelectedText = checking ? "☑" : "☐";
                 t.CaretIndex = k + (k + 1 < t.Text.Length && t.Text[k + 1] == ' ' ? 2 : 1);
+                if (checking)
+                    overlay.AnimateLineCheck(k);
             }
         };
         t.SelectionChanged += delegate
@@ -606,6 +718,7 @@ partial class Sticky
         };
         t.PreviewKeyDown += (s, e) =>
         {
+            FinishStream(n.Id);
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 openFind();
@@ -696,12 +809,23 @@ partial class Sticky
             ApplyCapturePrivacy(w);
             var r = Area(Forms.Screen.FromPoint(Forms.Cursor.Position), w);
             var p = PresentationSource.FromVisual(w).CompositionTarget.TransformFromDevice.Transform(new Point(Forms.Cursor.Position.X, Forms.Cursor.Position.Y));
-            w.Left = Math.Max(r.Left, Math.Min(r.Right - w.Width, data.Edge == 2 ? p.X - w.Width / 2 : data.Edge == 1 ? r.Left + 50 : r.Right - w.Width - 50));
-            w.Top = Math.Max(r.Top, Math.Min(r.Bottom - w.Height, data.Edge == 2 ? r.Bottom - w.Height - 50 : p.Y - 44));
-            if (!fromTab && r.Contains(new Point(data.X + 25, data.Y + 25)))
+            if (anchorToEdge)
             {
-                w.Left = Math.Min(data.X, r.Right - w.Width);
-                w.Top = Math.Min(data.Y, r.Bottom - w.Height);
+                // Predictable placement right beside the edge strip for AI/MCP notes.
+                double targetX = data.Edge == 2 ? r.Left + (r.Width - w.Width) * data.Offset : data.Edge == 1 ? r.Left + 44 : r.Right - w.Width - 44;
+                double targetY = data.Edge == 2 ? r.Bottom - w.Height - 44 : r.Top + (r.Height - w.Height) * data.Offset;
+                w.Left = Math.Max(r.Left, Math.Min(r.Right - w.Width, targetX));
+                w.Top = Math.Max(r.Top, Math.Min(r.Bottom - w.Height, targetY));
+            }
+            else
+            {
+                w.Left = Math.Max(r.Left, Math.Min(r.Right - w.Width, data.Edge == 2 ? p.X - w.Width / 2 : data.Edge == 1 ? r.Left + 50 : r.Right - w.Width - 50));
+                w.Top = Math.Max(r.Top, Math.Min(r.Bottom - w.Height, data.Edge == 2 ? r.Bottom - w.Height - 50 : p.Y - 44));
+                if (!fromTab && r.Contains(new Point(data.X + 25, data.Y + 25)))
+                {
+                    w.Left = Math.Min(data.X, r.Right - w.Width);
+                    w.Top = Math.Min(data.Y, r.Bottom - w.Height);
+                }
             }
             if (pinnedCount > 0 && hadAny)
             {
@@ -725,6 +849,7 @@ partial class Sticky
         };
         w.Closed += delegate
         {
+            FinishStream(n.Id);
             openEditors.Remove(n.Id);
             openNotes.Remove(n.Id);
             openBodies.Remove(n.Id);
@@ -734,8 +859,11 @@ partial class Sticky
         };
         PaintNotePaper(w, n, t);
         w.Show();
-        w.Activate();
-        t.Focus();
+        if (!anchorToEdge)
+        {
+            w.Activate();
+            t.Focus();
+        }
         t.CaretIndex = t.Text.Length;
         t.ScrollToEnd();
     }

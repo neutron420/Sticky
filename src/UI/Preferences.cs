@@ -104,10 +104,33 @@ partial class Sticky
 
     static void LibraryOptions(StackPanel page)
     {
-        page.Children.Add(new TextBlock { Text = db, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 15, 0, 10) });
-        page.Children.Add(Btn("Change local folder…", "Keep a backup at the previous location", () => ChooseStorage(false)));
-        page.Children.Add(Btn("Return to default folder", "Copies this library back", () => ChooseStorage(true)));
-        page.Children.Add(Btn("Save backup…", "All notes and settings", () =>
+        Action<string,string,string,Action> row=(name,description,label,click)=>{
+            var line=new DockPanel{Margin=new Thickness(0,7,0,12)};
+            var button=Soft(label,click);
+            button.VerticalAlignment=VerticalAlignment.Center;
+            DockPanel.SetDock(button,Dock.Right);
+            line.Children.Add(button);
+            var detail=new StackPanel{Margin=new Thickness(0,0,14,0)};
+            detail.Children.Add(new TextBlock{Text=name,FontWeight=FontWeights.SemiBold});
+            detail.Children.Add(new TextBlock{Text=description,FontSize=12,Foreground=B("#746D81"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0)});
+            line.Children.Add(detail);page.Children.Add(line);
+        };
+        row("Notes folder",isTestMode ? @"%LOCALAPPDATA%\Sticky" : Path.GetDirectoryName(db),"Show folder",()=>{
+            Directory.CreateDirectory(Path.GetDirectoryName(db));
+            System.Diagnostics.Process.Start("explorer.exe", "\"" + Path.GetDirectoryName(db) + "\"");
+        });
+        var folderActions=new StackPanel{Orientation=Orientation.Horizontal};
+        folderActions.Children.Add(Soft("Change folder…",()=>ChooseStorage(false)));
+        var reset=Soft("Restore default",()=>ChooseStorage(true));
+        reset.Margin=new Thickness(8,0,0,0);
+        reset.IsEnabled=File.Exists(StoragePointer);
+        folderActions.Children.Add(reset);
+        page.Children.Add(folderActions);
+        page.Children.Add(new Border{Height=1,Background=B("#EBE9EF"),Margin=new Thickness(0,22,0,14)});
+        row("Import notes","Add Markdown or plain text files.","Import…",ImportFiles);
+        row("Export all notes","Save each note as a Markdown file.","Export…",()=>Export(data.Notes.Where(n=>n.Removed==0)));
+        row("Merge a library","Combine an existing Sticky library with this one.","Merge…",MergeLibrary);
+        row("Back up Sticky","Save notes, templates and preferences in a JSON file.","Save backup…",() =>
         {
             var d = new Microsoft.Win32.SaveFileDialog
             {
@@ -123,7 +146,7 @@ partial class Sticky
                 {
                     MessageBox.Show(ex.Message);
                 }
-        }));
+        });
     }
 
     static void Option(StackPanel page, string label, bool enabled, Action<bool> setter)
@@ -172,30 +195,40 @@ partial class Sticky
         Option(page, "Continue checklists on Enter", data.ContinueTasks, b => data.ContinueTasks = b);
     }
 
+    static void Section(StackPanel page,string name)
+    {
+        page.Children.Add(new TextBlock{ Text=name, FontSize=13, FontWeight=FontWeights.SemiBold,
+            Foreground=B("#352F3F"), Margin=new Thickness(0,0,0,8) });
+    }
+
     static void GeneralOptions(StackPanel page)
     {
-        Option(page, "Start Sticky with Windows", IsStartupEnabled(), b => SetStartup(b));
-        Option(page, "Hide notes from screen sharing & screenshots", data.HideFromCapture, b =>
+        Option(page, "Hide notes from screenshots and screen sharing", data.HideFromCapture, b =>
         {
             data.HideFromCapture = b;
             ApplyAllCapturePrivacy();
         });
-        Option(page, "Reopen the last note at launch", data.Resume, b => data.Resume = b);
-        Option(page, "Reduce motion", data.Reduced, b => data.Reduced = b);
-        Pick(page, "Collapse tabs after", new[] { "0.2 seconds", "0.4 seconds", "0.7 seconds", "1 second" }, data.Delay, i => data.Delay = i);
-        page.Children.Add(Btn("Reset note size and position", "Restore the default paper and centre the tabs", () =>
-        {
-            data.X = data.Y = -99999;
-            data.W = 420;
-            data.H = 302;
-            data.Offset = .5;
-            dirty = true;
-            if (active != null)
-                Open(active);
-            Refresh();
-        }));
-        page.Children.Add(Btn("All notes", "Open the library", Library));
-        page.Children.Add(Btn("Quit Sticky", "Save and quit", Quit));
+        Option(page,"Reduce motion",data.Reduced,b=>data.Reduced=b);
+        var delay=new DockPanel{Margin=new Thickness(0,12,0,0)};
+        var value=new ComboBox{ItemsSource=new[]{"0.2 seconds","0.4 seconds","0.7 seconds","1 second"},SelectedIndex=data.Delay,Width=143};
+        value.SelectionChanged+=delegate{data.Delay=value.SelectedIndex;dirty=true;};
+        DockPanel.SetDock(value,Dock.Right);delay.Children.Add(value);
+        delay.Children.Add(new TextBlock{Text="Collapse tabs after",VerticalAlignment=VerticalAlignment.Center});
+        page.Children.Add(delay);
+        page.Children.Add(new Border{Height=1,Background=B("#EAE7ED"),Margin=new Thickness(0,18,0,16)});
+        Section(page,"Startup");
+        Option(page,"Start Sticky with Windows",IsStartupEnabled(),b=>SetStartup(b));
+        Option(page,"Reopen the last note at launch",data.Resume,b=>data.Resume=b);
+        var actions=new DockPanel{Margin=new Thickness(0,23,0,0)};
+        var reset=Soft("Reset layout",()=>{
+            data.X=data.Y=-99999;data.W=420;data.H=302;data.Offset=.5;dirty=true;
+            if(active!=null)Open(active);Refresh();
+        });
+        reset.ToolTip="Restore the note size and position and centre the tabs";
+        var quit=Soft("Quit Sticky",Quit);quit.Foreground=B("#A0353E");quit.Background=Brushes.Transparent;
+        DockPanel.SetDock(quit,Dock.Right);actions.Children.Add(quit);actions.Children.Add(reset);
+        var libraryButton=Soft("All notes",Library);libraryButton.HorizontalAlignment=HorizontalAlignment.Left;
+        libraryButton.Margin=new Thickness(8,0,0,0);actions.Children.Add(libraryButton);page.Children.Add(actions);
     }
 
     static void Duplicate(Note n)

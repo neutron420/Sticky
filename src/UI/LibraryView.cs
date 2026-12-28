@@ -130,21 +130,10 @@ partial class Sticky
         button("NewNote").MouseRightButtonUp += (s, e) =>
         {
             e.Handled = true;
-            var tm = new ContextMenu();
-            Action<string, Action> addItem = (caption, action) =>
-            {
-                var mi = new MenuItem { Header = caption, Padding = new Thickness(10, 6, 12, 6) };
-                mi.Click += delegate { w.Close(); action(); };
-                tm.Items.Add(mi);
-            };
-            addItem("Blank note", Create);
-            tm.Items.Add(new Separator());
-            addItem("Daily priorities", () => CreateFromTemplate(0));
-            addItem("Meeting notes", () => CreateFromTemplate(1));
-            addItem("Debug scratchpad", () => CreateFromTemplate(2));
-            tm.PlacementTarget = button("NewNote");
-            tm.IsOpen = true;
+            TemplateMenu(button("NewNote"),w).IsOpen=true;
         };
+        button("Templates").Content=Icons.Glyph("chevron-down",14,Brushes.White);
+        button("Templates").Click+=delegate{TemplateMenu(button("NewNote"),w).IsOpen=true;};
         ((Border)root.FindName("SearchIconHost")).Child = Icons.Glyph("search", 13, B("#797483"));
         button("Clear").Content = Icons.Glyph("x", 11, B("#797483"));
         button("Settings").Content = Icons.Glyph("settings", 15, B("#514D5B"));
@@ -234,30 +223,25 @@ partial class Sticky
             reload();
         };
         button("More").Click += delegate {
-            var popup = new ContextMenu { PlacementTarget=button("More"), Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom };
-            var notes = selected();
-            Action<string,bool,Action> add = (caption,enabled,action) => {
-                var item=new MenuItem{Header=caption,IsEnabled=enabled,Padding=new Thickness(10,6,12,6)};
-                if (caption.StartsWith("Delete"))item.Foreground=B("#AC343B");
-                item.Click+=delegate{action();};
-                popup.Items.Add(item);
-            };
-            add("Duplicate",notes.Length==1,()=>Duplicate(notes[0]));
-            add("Carry over unchecked tasks",notes.Length==1 && notes[0].Body.Contains("☐"),()=>{var next=CarryOverTasks(notes[0]); if(next!=null)w.Close();});
-            var tmpl = new MenuItem { Header = "New from template", Padding = new Thickness(10, 6, 12, 6) };
-            Action<string, int> addT = (label, kind) =>
-            {
-                var mi = new MenuItem { Header = label, Padding = new Thickness(10, 6, 12, 6) };
-                mi.Click += delegate { w.Close(); CreateFromTemplate(kind); };
-                tmpl.Items.Add(mi);
-            };
-            addT("Daily priorities", 0);
-            addT("Meeting notes", 1);
-            addT("Debug scratchpad", 2);
-            popup.Items.Add(tmpl);
-            add("Export all notes…",true,()=>Export(data.Notes.Where(n=>n.Removed==0)));
-            popup.Items.Add(new Separator());
-            add(notes.Length>1?"Delete selected notes":"Delete note",notes.Length>0,()=>{foreach(var note in notes)Remove(note);});
+            var target=button("More");
+            var popup=Flyout(target);
+            popup.HorizontalOffset=-193;
+            var notes=selected();
+            bool one=notes.Length==1;
+            MenuAction(popup,"Duplicate","copy",()=>Duplicate(notes[0]),one);
+            MenuAction(popup,"Carry over unfinished tasks","list-checks",()=>{if(CarryOverTasks(notes[0])!=null)w.Close();},
+                one && notes[0].Body.Contains("☐"));
+            Rule(popup);
+            MenuAction(popup,"New from template","templates",()=>target.Dispatcher.BeginInvoke(new Action(()=>{
+                var choices=TemplateMenu(target,w);choices.HorizontalOffset=-193;choices.IsOpen=true;
+            })),true,"›");
+            MenuAction(popup,"Save as template…","page",()=>ManageTemplates(notes[0]),one);
+            MenuAction(popup,"Export all notes…","download",()=>Export(data.Notes.Where(n=>n.Removed==0)));
+            Rule(popup);
+            MenuAction(popup,notes.Length>1?"Delete selected notes":"Delete note","trash",
+                ()=>{foreach(var note in notes)Remove(note);},notes.Length>0,"",true);
+            target.ContextMenu=popup;
+            popup.Closed+=delegate{target.ContextMenu=null;};
             popup.IsOpen=true;
         };
         search.TextChanged += delegate {

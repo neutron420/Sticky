@@ -6,6 +6,22 @@ Extract the ZIP before opening `Sticky.exe`. If Purr is still running, right-cli
 
 To make Sticky appear in **Windows Search**, the **Start Menu**, and **Settings → Apps → Installed apps**, run `.\scripts\Install-Sticky.ps1` (per-user, no admin required). Run `.\scripts\Install-Sticky.ps1 -Uninstall` to unregister it (and remove its startup entry) without deleting your notes.
 
+## Startup and reconnecting
+
+**Start Sticky with Windows** registers the current executable for your Windows sign-in. If you move the portable folder, turn that option on again from its new location. With **Reopen the last note at launch** enabled, an archive-only library opens instead of leaving you with just a tray icon. With it disabled, the edge strip and tray remain available. Launching Sticky again shows the library. Waking from sleep does not trigger a new Windows sign-in launch.
+
+MCP starts with writing turned off. After upgrading from 0.5.0, explicitly turn on **Allow agents to create and edit notes** if you want write access. A failed save returns an error and rolls back the attempted MCP change.
+
+## Use your own templates
+
+Click the arrow beside **New note** for a blank note, a built-in layout or a saved template. You can also right-click **+** on the edge deck.
+
+1. Open **Settings → Templates** and choose **+ New**. To reuse an existing note, select it in the library and choose **… → Save as template**.
+2. Enter a unique name, an optional title and the starting text. Use `{date}` for a short date, `{iso}` for a year-month-day date, or `- [ ]` for an unchecked task.
+3. Choose **Use for new notes** if you want this layout for the New note button and shortcut. Select **Save template**.
+
+Use **Reset** to restore a built-in template or **Delete** to remove a custom one. Existing notes stay unchanged. Templates are local to your library and included in JSON backups. Folder sync transfers notes only.
+
 ## Write and organise
 
 Hover the glowing capsule strip on your desktop edge. Click a tab to write or click **+** for a new note. When you have no active notes, clicking the resting **+** strip creates one immediately. Turn the mouse wheel over a crowded stack to browse more tabs.
@@ -44,9 +60,10 @@ Right-click the edge strip or click the gear icon in the All notes sidebar.
 - **Shortcuts:** global shortcut toggle, remapping for all five global commands, and local shortcut reference.
 - **Library:** import/export Markdown, merge an existing JSON library, open the notes folder, move the library to a private local folder (cloud-synced folders are blocked here), or save a backup.
 - **Sync:** enable/disable folder sync, pick a folder, **Sync now**, **History retention** (`7`/`30`/`90` days or keep all) + **Prune old history now**, and an optional **sync passphrase** (AES-256 + HMAC encryption for new sync records, stored locally with Windows DPAPI).
+- **MCP:** big master switch (**off by default**) enabling the local stdio + Windows Named Pipe MCP server (`Sticky.exe --mcp`), read/write and auto-focus toggles, and dedicated agent cards with real brand logos and one-click **Copy** snippets for **Claude Code**, **Codex**, **Antigravity**, **Grok Build**, and **Devin**, plus an agent handoff rule for `CLAUDE.md` / `AGENTS.md`.
 - **Licence:** shows preview status, or activates/removes a PC in a configured paid build. The licence key input supports `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, and `Ctrl+A`.
 - **Updates:** daily signed update check toggle and manual **Check for updates…** button (requires a configured feed).
-- **About:** version (`0.4.0`), font credit, optional support email, and this user guide.
+- **About:** version (`0.5.1`), font credit, optional support email, and this user guide.
 
 ## Library and recovery
 

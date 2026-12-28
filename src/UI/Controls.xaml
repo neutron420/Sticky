@@ -1,5 +1,71 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style x:Key="SoftButton" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="#F3F2F5"/>
+    <Setter Property="Foreground" Value="#312D39"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="13,8"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border Background="{TemplateBinding Background}" CornerRadius="7" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <Grid>
+              <Border Name="Glow" CornerRadius="6" Background="#160F0520" Opacity="0"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Glow" Property="Opacity" Value=".55"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Glow" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <ControlTemplate x:Key="MenuRule" TargetType="MenuItem"><Border Background="#E9E6EE"/></ControlTemplate>
+  <Style x:Key="Flyout" TargetType="ContextMenu">
+    <Setter Property="HasDropShadow" Value="False"/>
+    <Setter Property="FontFamily" Value="Segoe UI"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContextMenu">
+          <Grid Margin="10,6,10,12" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+            <Border Background="White" CornerRadius="11" BorderThickness="1" BorderBrush="#E1DFE6">
+              <Border.Effect><DropShadowEffect BlurRadius="15" ShadowDepth="3" Direction="270" Opacity=".16"/></Border.Effect>
+            </Border>
+            <ScrollViewer Margin="6" MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsPresenter/>
+            </ScrollViewer>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="FlyoutItem" TargetType="MenuItem">
+    <Setter Property="Foreground" Value="#302C37"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="MenuItem">
+          <Border Name="Row" Background="Transparent" Padding="10,8" CornerRadius="6" MinWidth="213">
+            <DockPanel>
+              <ContentPresenter ContentSource="Icon" Width="16" Height="16" Margin="0,0,11,0"/>
+              <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding InputGestureText}" Margin="18,0,0,0" Foreground="#817A8E" VerticalAlignment="Center"/>
+              <ContentPresenter ContentSource="Header" VerticalAlignment="Center" MaxWidth="235"/>
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#F0EDF6"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".43"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style TargetType="ComboBox">
     <Setter Property="Template">
       <Setter.Value>
@@ -50,6 +116,25 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="LargeToggle" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="Track" Width="56" Height="30" CornerRadius="15" Background="#CDC9CC">
+            <Ellipse x:Name="Knob" HorizontalAlignment="Left" Width="22" Height="22" Margin="4" Fill="White"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Track" Property="Background" Value="#7750B7"/>
+              <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>

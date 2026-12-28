@@ -44,10 +44,13 @@ public class Note
 
 public class Data
 {
+    public List<NoteTemplate> Templates=new List<NoteTemplate>();
+    public string DefaultTemplate="";
     public bool Resume = true, Reduced, ContinueTasks = true, HideFromCapture;
     public int Size = 20, DateStyle, ColorChoice, Delay = 1, SyncRetentionDays = 30;
     public string KeyLetters = "NLAH";
     public bool Updates = true, SyncEncrypted;
+    public bool McpEnabled, McpAllowWrite, McpWriteConsent, McpFocusOnCreate, McpAnimate = true;
     public long LastCheck;
     public List<Note> Notes = new List<Note>();
     public int Edge, Font;
@@ -108,28 +111,40 @@ partial class Sticky
         var result = json.Deserialize<Data>(File.ReadAllText(path));
         if (result == null || result.Notes == null || result.KeyLetters == null || result.KeyLetters.Length != 4 || result.Reopen == null || result.Reopen.Length != 1 || result.DateStyle < 0 || result.DateStyle > 3 || result.Size < 12 || result.Size > 50 || result.Delay < 0 || result.Delay > 3 || result.ColorChoice < 0 || result.ColorChoice > 8 || result.Font < 0 || result.Font >= fonts.Length || result.Edge < 0 || result.Edge > 2 || result.SyncRetentionDays < 0 || result.Notes.Any(n => n == null || n.Body == null || n.Title == null || n.Tint < 0 || n.Tint >= colors.Length))
             throw new InvalidDataException("Invalid Sticky library.");
+        if(result.Templates==null || result.Templates.Any(t=>t==null || string.IsNullOrWhiteSpace(t.Id) ||
+            string.IsNullOrWhiteSpace(t.Name) || t.Title==null || t.Body==null))
+            throw new InvalidDataException("Invalid templates in this library.");
+        // Earlier builds saved true even when write access was never explicitly selected.
+        if (!result.McpWriteConsent && result.McpAllowWrite)
+        {
+            result.McpAllowWrite = false;
+            if (path == db && app != null && !isTestMode) dirty = true;
+        }
         return result;
     }
 
-    static bool Save()
+    static bool Save(bool interactive = true)
     {
         if (!dirty)
             return true;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(db));
-            File.WriteAllText(db + ".tmp", json.Serialize(data));
-            if (File.Exists(db))
-                File.Replace(db + ".tmp", db, db + ".bak");
-            else
-                File.Move(db + ".tmp", db);
+            using (AcquireStoreLock())
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(db));
+                File.WriteAllText(db + ".tmp", json.Serialize(data));
+                if (File.Exists(db))
+                    File.Replace(db + ".tmp", db, db + ".bak");
+                else
+                    File.Move(db + ".tmp", db);
+            }
             if (failed) ShowSaveWarning(false);
             dirty = failed = false;
             return true;
         }
         catch (Exception e)
         {
-            if (!failed)
+            if (interactive && !failed)
             {
                 failed = true;
                 ShowSaveWarning(true);
@@ -254,7 +269,8 @@ partial class Sticky
         try
         {
             using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey, false))
-                return key != null && key.GetValue("Sticky") is string;
+                return key != null && string.Equals((key.GetValue("Sticky") as string ?? "").Trim().Trim('"'),
+                    Forms.Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
@@ -268,7 +284,7 @@ partial class Sticky
             return;
         try
         {
-            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey, true))
+            using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 if (key == null)
                     return;
@@ -286,29 +302,7 @@ partial class Sticky
 
     static void CreateFromTemplate(int kind)
     {
-        if (!Allowed())
-        {
-            Settings();
-            return;
-        }
-        string date = DateTime.Now.ToString("yyyy-MM-dd");
-        string title, text;
-        if (kind == 0)
-        {
-            title = "Today · " + DateTime.Now.ToString("MMM d");
-            text = "Top 3 priorities\r\n☐ \r\n☐ \r\n☐ \r\n\r\nQuick notes\r\n";
-        }
-        else if (kind == 1)
-        {
-            title = "Meeting · " + DateTime.Now.ToString("MMM d");
-            text = "Agenda\r\n- \r\n\r\nNotes\r\n- \r\n\r\nFollow-ups\r\n☐ ";
-        }
-        else
-        {
-            title = "Debug · " + date;
-            text = "Symptom\r\n\r\nSteps to reproduce\r\n1. \r\n\r\nHypothesis\r\n\r\nNext step\r\n☐ ";
-        }
-        CreateNote(title, text);
+        FromTemplate(Templates().ElementAt(kind));
     }
 
     static Note CreateNote(string title, string content, int? tintOverride = null)
@@ -339,7 +333,7 @@ partial class Sticky
 
     static void Create()
     {
-        CreateNote("", "");
+        FromTemplate(Templates().FirstOrDefault(t=>t.Id==data.DefaultTemplate));
     }
 
     static void Last()
@@ -368,8 +362,6 @@ partial class Sticky
 
     static void Quit()
     {
-        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
-        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SyncNow();
         while (!Save())
         {
@@ -380,6 +372,9 @@ partial class Sticky
                 break;
         }
 
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        StopMcpServer();
         if (hotkeyWindow != null)
             hotkeyWindow.Dispose();
         if (tray != null)
@@ -429,6 +424,21 @@ partial class Sticky
     [DllImport("user32.dll")]
     static extern bool UnregisterHotKey(IntPtr h, int id);
     static HwndSource hotkeyWindow;
+    static HwndSourceParameters MakeHotkeyParameters()
+    {
+        return new HwndSourceParameters("StickyHotkeys")
+        {
+            Width = 0,
+            Height = 0,
+            PositionX = 0,
+            PositionY = 0,
+            ParentWindow = new IntPtr(-3), // HWND_MESSAGE: truly invisible, never in taskbar or Alt+Tab.
+            WindowStyle = 0
+        };
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hWnd);
     static IntPtr handle;
     static bool[] hotkeyBound = new bool[5];
     static Forms.ContextMenuStrip menu;
@@ -495,9 +505,14 @@ partial class Sticky
         };
         menu.Items.Add(above);
         var templates = new Forms.ToolStripMenuItem("New from template");
-        templates.DropDownItems.Add("Daily priorities", null, delegate { CreateFromTemplate(0); });
-        templates.DropDownItems.Add("Meeting notes", null, delegate { CreateFromTemplate(1); });
-        templates.DropDownItems.Add("Debug scratchpad", null, delegate { CreateFromTemplate(2); });
+        menu.Opening+=delegate {
+            templates.DropDownItems.Clear();
+            templates.DropDownItems.Add("Blank note",null,delegate{FromTemplate(null);});
+            foreach(var t in Templates())
+                templates.DropDownItems.Add(t.Name.Replace("&","&&"),null,delegate{FromTemplate(t);});
+            templates.DropDownItems.Add(new Forms.ToolStripSeparator());
+            templates.DropDownItems.Add("Manage templates",null,delegate{ManageTemplates();});
+        };
         menu.Items.Add(templates);
         menu.Items.Add("Import notes…", null, delegate
         {
@@ -534,7 +549,7 @@ partial class Sticky
         {
             Library();
         };
-        hotkeyWindow = new HwndSource(new HwndSourceParameters("StickyHotkeys") { Width = 0, Height = 0 });
+        hotkeyWindow = new HwndSource(MakeHotkeyParameters());
         hotkeyWindow.AddHook(delegate (IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
             if (msg == 0x312 && (int)w >= 0 && (int)w < 5)
@@ -563,6 +578,24 @@ partial class Sticky
         action();
     }
 
+    static void RevealLibrary()
+    {
+        if (hidden) Toggle();
+        Library();
+    }
+
+    static void OpenAtLaunch(bool libraryRequested, bool firstRun)
+    {
+        if (libraryRequested) { RevealLibrary(); return; }
+        if (firstRun) { Create(); return; }
+        if (!data.Resume) return;
+        if (!Live().Any()) { RevealLibrary(); return; }
+        var last = Live().FirstOrDefault(x => x.Id == data.LastId) ?? Live().First();
+        foreach (var pinned in Live().Where(x => x.Pinned && x != last).ToList())
+            Open(pinned);
+        Open(last);
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -571,10 +604,22 @@ partial class Sticky
  test=true;
 #endif
         isTestMode = test;
+        if (!test && args.Contains("--mcp"))
+        {
+            folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sticky");
+            db = Path.Combine(folder, "notes.json");
+            return RunMcpStdio();
+        }
+        using (var reveal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset,
+            test ? null : @"Local\StickyReveal-" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value))
         using (var mutex = new System.Threading.Mutex(true, "StickyDesktop" + test, out first))
         {
             if (!first)
+            {
+                if (test) return 2;
+                reveal.Set();
                 return 0;
+            }
             if (test)
                 folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
             db = Path.Combine(folder, "notes.json");
@@ -651,20 +696,17 @@ partial class Sticky
                 {
                     Save();
                 };
-                if (args.Contains("--library"))
-                    Library();
-                else if (!File.Exists(db))
-                    Create();
-                else if (data.Resume && Live().Any())
-                {
-                    foreach (var pinned in Live().Where(x => x.Pinned).ToList())
-                        Open(pinned);
-                    Last();
-                }
+                var listener = System.Threading.ThreadPool.RegisterWaitForSingleObject(reveal,
+                    (state, timedOut) => app.Dispatcher.BeginInvoke((Action)RevealLibrary), null,
+                    System.Threading.Timeout.Infinite, false);
+                app.Exit += delegate { listener.Unregister(null); };
+                OpenAtLaunch(args.Contains("--library"), !File.Exists(db));
                 Timer(15000, SyncNow);
                 Timer(3600000, () => Updates(false));
                 Updates(false);
                 SyncNow();
+                if (data.McpEnabled)
+                    StartMcpServer();
                 return app.Run();
 #endif
             }

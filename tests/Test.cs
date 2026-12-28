@@ -29,8 +29,20 @@ partial class Sticky
             encoder.Save(file);
     }
 
+    static void CaptureMenu(ContextMenu menu,string name)
+    {
+        menu.UpdateLayout();
+        if(menu.ActualWidth<160 || menu.ActualHeight<100) throw new Exception("Menu not rendered: "+name);
+        var img=new System.Windows.Media.Imaging.RenderTargetBitmap((int)menu.ActualWidth,(int)menu.ActualHeight,96,96,PixelFormats.Pbgra32);
+        img.Render(menu);
+        var png=new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
+        using(var file=File.Create(name+".png"))png.Save(file);
+        menu.IsOpen=false;
+    }
     static void Test()
     {
+        if (new Data().McpAllowWrite) throw new Exception("MCP must default to read-only");
         if (!Allowed())
         {
             Create();
@@ -45,6 +57,31 @@ partial class Sticky
             body.Text = "Edited";
             if (old.Body != "Edited")
                 throw new Exception("Existing locked");
+            data.McpEnabled = true;
+            data.McpAllowWrite = true;
+            string paidMcp = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"create_note\",\"arguments\":{\"title\":\"Blocked\",\"body\":\"Hi\"}}}", false);
+            if (!paidMcp.Contains("\"isError\":true"))
+                throw new Exception("Paid MCP create_note was not gated: " + paidMcp);
+            var calls = new List<string>();
+            testPolar = (method,payload) => {
+                calls.Add(method);
+                if (method == "validate")
+                    return new Dictionary<string, object> { {"status", payload["key"]=="sample" ? "granted" : "revoked"} };
+                if (method == "activate")
+                    return new Dictionary<string, object> { {"id", "test-pc"} };
+                if (method != "deactivate" || payload["activation_id"]!="test-pc")
+                    throw new Exception("Incorrect deactivation request");
+                return null;
+            };
+            try { ChangeActivation("invalid").GetAwaiter().GetResult(); throw new Exception("Bad key accepted"); }
+            catch (InvalidOperationException) { }
+            ChangeActivation("sample").GetAwaiter().GetResult();
+            license = null;
+            LoadLicense();
+            if (!Allowed() || license.Id!="test-pc") throw new Exception("Activation was not restored");
+            ChangeActivation("").GetAwaiter().GetResult();
+            if (Allowed() || File.Exists(file) || string.Join(",",calls)!="validate,validate,activate,deactivate")
+                throw new Exception("Paid activation sequence");
             File.WriteAllText("paid-test.txt", "Passed " + DateTime.Now);
             return;
         }
@@ -147,6 +184,12 @@ partial class Sticky
         Settings();
         Capture(library, "library");
         var view=(Grid)library.Content;
+        var more=(Button)view.FindName("More");
+        more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        CaptureMenu(more.ContextMenu,"menu-actions");
+        var chooser=TemplateMenu((Button)view.FindName("NewNote"),library);
+        chooser.IsOpen=true;
+        CaptureMenu(chooser,"menu-templates");
         var search=(TextBox)view.FindName("Search");
         var rows=(ListBox)view.FindName("Notes");
         search.Text="parcel";
@@ -164,8 +207,26 @@ partial class Sticky
         foreach (var button in nav.Children.OfType<Button>())
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Capture(preferences, "settings-" + button.Content);
+            Capture(preferences, "settings-" + button.Tag);
         }
+        navigateSettings("Templates");
+        var scroll=(ScrollViewer)((DockPanel)preferences.Content).Children[2];
+        var templatePage=(StackPanel)((StackPanel)scroll.Content).Children[1];
+        var pickerRow=(DockPanel)templatePage.Children[0];
+        ((Button)pickerRow.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var fields=templatePage.Children.OfType<Border>().Select(x=>(TextBox)x.Child).ToArray();
+        fields[0].Text="Project check";
+        fields[1].Text="Review {iso}";
+        fields[2].Text="- [ ] Validate";
+        templatePage.Children.OfType<CheckBox>().Single().IsChecked=true;
+        var actions=templatePage.Children.OfType<DockPanel>().Last();
+        ((Button)actions.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var persisted=ReadLibrary(db);
+        if(persisted.Templates.Count!=1 || persisted.Templates[0].Name!="Project check" ||
+            persisted.DefaultTemplate!=persisted.Templates[0].Id)throw new Exception("Template editor save failed");
+        templatePage.Children.OfType<CheckBox>().Single().IsChecked=false;
+        ((Button)actions.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        data.Templates.Clear();
 
         Archive();
         if (Live().Any())
@@ -232,7 +293,8 @@ partial class Sticky
         if (library == null || !library.IsVisible) throw new Exception("Library shortcut");
         library.Close();
         commands[3]();
-        if (!hidden || editor.IsVisible || decks.Any(d => d.IsVisible)) throw new Exception("Hide shortcut");
+        if (!hidden || editor.IsVisible || decks.Any(d => d.IsVisible))
+            throw new Exception("Hide shortcut: hidden=" + hidden + " editorVis=" + (editor != null && editor.IsVisible) + " inOpen=" + openEditors.ContainsValue(editor) + " openCount=" + openEditors.Count + " deckVis=" + decks.Count(d => d.IsVisible));
         commands[3]();
         if (hidden || !editor.IsVisible || decks.Any(d => !d.IsVisible)) throw new Exception("Show shortcut");
         commands[0]();
@@ -293,6 +355,7 @@ partial class Sticky
         if (decks[0].Width < 108 && decks[0].Height < 108)
             throw new Exception("Empty deck fan too narrow");
         // Test v0.4.0 additions
+        foreach (var ag in new[] { "claude", "codex", "antigravity", "grok", "devin" }) if (Icons.AgentLogo(ag) == null) throw new Exception("Missing logo: " + ag);
         if (Icons.Glyph("pin", 14, Brushes.Black) == null)
             throw new Exception("Lucide icon failed");
         var linkText = "Visit https://example.com/docs. Thanks!";
@@ -347,6 +410,129 @@ partial class Sticky
         ApplyAllCapturePrivacy();
         if (tmpl == null)
             throw new Exception("Template creation failed");
+        // Test v0.5.1 MCP server, guardrails, and Named Pipe round-trip
+        data = new Data();
+        foreach (var openN in openNotes.Values.ToList()) CloseSpecificNote(openN, false);
+        string initRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}", false);
+        if (!initRes.Contains("2024-11-05") || !initRes.Contains("0.5.1"))
+            throw new Exception("MCP initialize failed: " + initRes);
+        string listToolsRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", false);
+        foreach (var toolName in new[] { "list_notes", "search_notes", "get_note", "create_note", "append_note", "toggle_task", "archive_note" })
+            if (!listToolsRes.Contains(toolName))
+                throw new Exception("MCP missing tool: " + toolName);
+        string disabledRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"list_notes\",\"arguments\":{}}}", false);
+        if (!disabledRes.Contains("\"isError\":true"))
+            throw new Exception("MCP allowed call while disabled");
+        data.McpEnabled = true;
+        data.McpAllowWrite = false;
+        string roRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"create_note\",\"arguments\":{\"body\":\"Blocked\"}}}", false);
+        if (!roRes.Contains("\"isError\":true"))
+            throw new Exception("MCP allowed write in read-only mode");
+        data.McpAllowWrite = true;
+        data.McpAnimate = false;
+        data.McpFocusOnCreate = false;
+        string createRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"create_note\",\"arguments\":{\"title\":\"Landing page final review\",\"due\":\"Tomorrow 10:00 AM\",\"color\":\"lavender\",\"pin\":true,\"body\":\"☐ Check pricing copy\"}}}", true);
+        if (createRes.Contains("\"isError\":true") || data.Notes.Count != 1 || openEditors.Count != 0)
+            throw new Exception("MCP create_note failed or stole focus: " + createRes);
+        var createdMcp = data.Notes[0];
+        if (!createdMcp.Pinned || createdMcp.Tint != 4 || !createdMcp.Body.StartsWith("Due: Tomorrow 10:00 AM"))
+            throw new Exception("MCP create_note metadata mismatch");
+        string appendRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"append_note\",\"arguments\":{\"id\":\"" + createdMcp.Id + "\",\"text\":\"Test mobile spacing\",\"as_tasks\":true}}}", true);
+        if (appendRes.Contains("\"isError\":true") || !createdMcp.Body.Contains("☐ Test mobile spacing"))
+            throw new Exception("MCP append_note failed: " + appendRes);
+        string toggleRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"toggle_task\",\"arguments\":{\"id\":\"" + createdMcp.Id + "\",\"task_text\":\"pricing\",\"done\":true}}}", true);
+        if (toggleRes.Contains("\"isError\":true") || !createdMcp.Body.Contains("☑ Check pricing copy"))
+            throw new Exception("MCP toggle_task failed: " + toggleRes);
+        string searchRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"search_notes\",\"arguments\":{\"query\":\"landing page\"}}}", true);
+        if (!searchRes.Contains(createdMcp.Id))
+            throw new Exception("MCP search_notes failed");
+        string getRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"get_note\",\"arguments\":{\"title\":\"Landing page\"}}}", true);
+        if (!getRes.Contains("Test mobile spacing"))
+            throw new Exception("MCP get_note failed");
+        StartMcpServer();
+        string pipeRes;
+        try
+        {
+            var task = System.Threading.Tasks.Task.Run(() => CallMcpPipe("{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\",\"params\":{\"name\":\"list_notes\",\"arguments\":{\"scope\":\"active\"}}}", 3000));
+            var frame = new DispatcherFrame();
+            var deadline = DateTime.UtcNow.AddSeconds(7);
+            var timer = Timer(25, () => { if (task.IsCompleted || DateTime.UtcNow >= deadline) frame.Continue = false; });
+            try { Dispatcher.PushFrame(frame); }
+            finally { timer.Stop(); }
+            if (!task.IsCompleted) throw new Exception("MCP pipe deadline exceeded");
+            pipeRes = task.GetAwaiter().GetResult();
+        }
+        finally { StopMcpServer(); }
+        if (!pipeRes.Contains(createdMcp.Id))
+            throw new Exception("MCP Named Pipe round-trip failed: " + pipeRes);
+        string archRes = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"archive_note\",\"arguments\":{\"id\":\"" + createdMcp.Id + "\"}}}", true);
+        if (archRes.Contains("\"isError\":true") || !createdMcp.Archived)
+            throw new Exception("MCP archive_note failed");
+        data.McpAnimate = true;
+        data.Reduced = false;
+        string animCreate = HandleMcpJsonRpc("{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\",\"params\":{\"name\":\"create_note\",\"arguments\":{\"title\":\"Live stream test\",\"body\":\"☐ First step\"}}}", true);
+        if (animCreate.Contains("\"isError\":true") || openEditors.Count != 1)
+            throw new Exception("MCP animated create_note did not open smoothly");
+        var animNote = data.Notes[0];
+        if (!animatingNotes.Contains(animNote.Id))
+            throw new Exception("MCP live stream did not start");
+        FinishStream(animNote.Id);
+        if (animatingNotes.Contains(animNote.Id) || openBodies[animNote.Id].Text != animNote.Body)
+            throw new Exception("MCP FinishStream failed");
+        using (var hk = new HwndSource(MakeHotkeyParameters()))
+        {
+            if (IsWindowVisible(hk.Handle))
+                throw new Exception("StickyHotkeys window is visible!");
+        }
+        CloseSpecificNote(animNote, false);
+        using (AcquireStoreLock())
+        {
+            var contended = System.Threading.Tasks.Task.Run(() => {
+                try { using (AcquireStoreLock(75)) return false; }
+                catch (TimeoutException) { return true; }
+            });
+            if (!contended.Result) throw new Exception("Storage lock timeout ignored");
+        }
+        string savedPath = db;
+        string savedBody = animNote.Body;
+        int savedCount = data.Notes.Count;
+        try
+        {
+            db = Path.Combine(savedPath,"invalid-child.json");
+            foreach (var op in new[] { "create_note", "append_note", "toggle_task", "archive_note" })
+            {
+                string request = json.Serialize(new { jsonrpc="2.0", id=15, method="tools/call",
+                    @params=new { name=op, arguments=new { id=animNote.Id, title="Unwritable", body="Test", text="extra", task_text="First step" } } });
+                var reply = HandleMcpJsonRpc(request,false);
+                if (!reply.Contains("could not save") || data.Notes.Count!=savedCount ||
+                    animNote.Body!=savedBody || animNote.Archived) throw new Exception("Failed MCP rollback: "+op+" "+reply);
+            }
+        }
+        finally { db = savedPath; }
+        data = new Data();
+        data.Notes.Add(new Note { Archived=true });
+        OpenAtLaunch(false,false);
+        if (library==null || !library.IsVisible || data.Notes.Count!=1) throw new Exception("Archived-only startup");
+        library.Close();
+        data.Resume=false;
+        OpenAtLaunch(false,false);
+        if (library!=null) throw new Exception("Startup preference ignored");
+        RevealLibrary();
+        if (library==null || !library.IsVisible) throw new Exception("Second launch visibility");
+        library.Close();
+        data=new Data();
+        var custom=new NoteTemplate{Name="Review",Title="Review {iso}",Body="- [ ] Read the plan"};
+        data.Templates.Add(custom);
+        data.DefaultTemplate=custom.Id;
+        dirty=true;
+        if(!Save())throw new Exception("Template save");
+        data=ReadLibrary(db);
+        Create();
+        if(active.Title!="Review "+DateTime.Now.ToString("yyyy-MM-dd") || active.Body!="☐ Read the plan")
+            throw new Exception("Template default or checkbox expansion");
+        CloseSpecificNote(active,false);
+        FromTemplate(null);
+        if(active.Body!="" || active.Title!="")throw new Exception("Blank override");
         File.WriteAllText("test-result.txt", "Passed " + DateTime.Now);
     }
     static Note CreateFromTemplateCheck()

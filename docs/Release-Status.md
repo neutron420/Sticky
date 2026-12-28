@@ -1,6 +1,6 @@
-# Sticky 0.4.0 preview
+# Sticky 0.5.1 preview
 
-Status overview for the current Windows desktop build of Sticky (`0.4.0`).
+Status overview for the current Windows desktop build of Sticky (`0.5.1`).
 
 | Area | Implementation | Verification |
 | --- | --- | --- |
@@ -9,8 +9,13 @@ Status overview for the current Windows desktop build of Sticky (`0.4.0`).
 | Privacy & startup | **Start Sticky with Windows** (`HKCU\...\Run` toggle) and **Hide notes from screen sharing & screenshots** (`SetWindowDisplayAffinity` `WDA_EXCLUDEFROMCAPTURE`) applied across decks, editors, library, and settings | Settings rendered (`settings-General.png`). Privacy toggle execution tested; real Zoom/Teams/OBS screen-share capture test pending. |
 | Library & icons | Two-pane XAML library with native Lucide vector icons (`Icons.cs`) across the entire app, full-text search, `All` / `Active` / `Archived` / `Tasks` filters, multi-select, rich checklist preview, word count/progress, duplicate, archive/restore, batch 10s undo surviving restart, clean labels, Markdown import (`- [ ]`, `- [x]`, `- [X]`) and export, timestamp-aware JSON merge, backup/restore | Rendered (`docs/screenshots/library.png`, `library-blank.png`). Search, empty search, selection, archive, deletion expiry, label cleanup, import normalization, and merge tested. |
 | Sync | Dedicated Sync page with remembered folder, `Off` / `Off · path` / live status, **Sync now**, 15-second replication across all open/pinned notes, conflict copies, **history retention pruning** (`7`/`30`/`90` days or keep all), and optional **AES-256-CBC + HMAC-SHA256 passphrase encryption** (DPAPI local key) | Simulated peers, conflict deduplication, encryption round-trip, wrong-passphrase rejection, and snapshot pruning tested. Real cloud provider multi-PC testing pending. |
+| Local MCP | Opt-in stdio JSON-RPC 2.0 server (`Sticky.exe --mcp`) + current-user Named Pipe bridge (`Mcp.cs`), cross-process `StickyStoreLock`, **Settings › MCP** big toggle switch, read/write & auto-focus toggles, 7 safe tools (`list_notes`, `search_notes`, `get_note`, `create_note`, `append_note`, `toggle_task`, `archive_note`), one-click copy snippets for Claude Code / Codex / Cursor / Antigravity / `CLAUDE.md` | Rendered (`docs/screenshots/settings-MCP.png`). All 7 tools, disabled-switch rejection, read-only rejection, `PAID` creation gate, quiet focus, and live Named Pipe round-trip tested. |
 | Licence | Polar integration with `valid == true` and `status == "granted"` verification on HTTP `200`, `activation_id` on `validate`, friendly `403`/`404`/network error messages, non-personal Windows OS + short hash label, DPAPI cache, `Ctrl+C/V/X/A` key input, lost-key portal hint, offline read/edit/archive/export, optional `SupportEmail` | Creation gate, existing-note edit, `IsValidationSuccess`, and `DeviceLabel()` tested. Real Polar checkout/activation/refund flow pending account verification. |
 | Installer & updates | Inno Setup 6 script (`scripts/Sticky.iss`), optional Authenticode signing hooks (`-CertThumbprint` / `-PfxPath`) and `-Installer` switch in `Build-Sticky.ps1`, per-user `Install-Sticky.ps1` registration, signed HTTPS update checker | `Install-Sticky.ps1` verified on this machine. Compiling `Sticky.iss` requires installing Inno Setup 6; signing requires a real code-signing certificate; updates require a hosted HTTPS feed. |
+
+## 0.5.1 regression checks
+
+The test suite covers launch with only archived notes, the resume preference, library reveal, the dispatcher and pipe round trip, lock contention and four failed write operations. The paid suite uses simulated Polar responses for invalid keys, activation, Windows-protected local persistence and deactivation. It does not contact Polar. Hardware sign-in, live payments and real monitor changes need separate verification.
 
 ## Remaining release work
 

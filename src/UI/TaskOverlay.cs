@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,10 +12,24 @@ sealed class TaskOverlay : FrameworkElement
     readonly TextBox input;
     readonly Border paper;
     static readonly Regex UrlPattern = new Regex(@"https?://[^\s<>""'`]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    readonly Dictionary<int, long> checkAnimStart = new Dictionary<int, long>();
+    readonly DispatcherTimer animTimer;
     bool needsRetry;
     bool retryQueued;
+    const double AnimDurationMs = 240.0;
+    public Func<bool> ReducedMotion;
     public int StrikeCount { get; private set; }
     public int BoxCount { get; private set; }
+
+    public void AnimateLineCheck(int logicalStart)
+    {
+        if (ReducedMotion != null && ReducedMotion())
+            return;
+        checkAnimStart[logicalStart] = DateTime.UtcNow.Ticks;
+        if (!animTimer.IsEnabled)
+            animTimer.Start();
+        InvalidateVisual();
+    }
 
     public static string TrimUrl(string raw)
     {
@@ -48,6 +63,20 @@ sealed class TaskOverlay : FrameworkElement
     {
         this.input = input;
         this.paper = paper;
+        animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        animTimer.Tick += delegate
+        {
+            long now = DateTime.UtcNow.Ticks;
+            var doneKeys = new List<int>();
+            foreach (var pair in checkAnimStart)
+                if ((now - pair.Value) / 10000.0 >= AnimDurationMs)
+                    doneKeys.Add(pair.Key);
+            foreach (var k in doneKeys)
+                checkAnimStart.Remove(k);
+            InvalidateVisual();
+            if (checkAnimStart.Count == 0)
+                animTimer.Stop();
+        };
         IsHitTestVisible = false;
         ClipToBounds = true;
         input.TextChanged += Refresh;
@@ -60,6 +89,8 @@ sealed class TaskOverlay : FrameworkElement
                 .AddValueChanged(input, Refresh);
         input.Unloaded += delegate
         {
+            animTimer.Stop();
+            checkAnimStart.Clear();
             input.TextChanged -= Refresh;
             input.SizeChanged -= Refresh;
             input.LayoutUpdated -= OnLayoutUpdated;
@@ -181,13 +212,21 @@ sealed class TaskOverlay : FrameworkElement
                     }
                     else
                     {
+                        double progress = 1.0;
+                        long started;
+                        if (checkAnimStart.TryGetValue(logical, out started))
+                        {
+                            double tNorm = Math.Max(0, Math.Min(1, (DateTime.UtcNow.Ticks - started) / 10000.0 / AnimDurationMs));
+                            progress = 1.0 - Math.Pow(1.0 - tNorm, 3);
+                        }
                         double center = left.Top + left.Height * .54;
-                        dc.PushOpacity(.42);
+                        dc.PushOpacity(.42 * progress);
                         dc.DrawRectangle(paper.Background, null, new Rect(Math.Min(left.Left, right.Left), left.Top,
                             Math.Abs(right.Left - left.Left), left.Height));
                         dc.Pop();
+                        double strikeEnd = left.Left + (right.Left - left.Left) * progress;
                         dc.PushOpacity(.82);
-                        dc.DrawLine(new Pen(ink, 1.35), new Point(left.Left, center), new Point(right.Left, center));
+                        dc.DrawLine(new Pen(ink, 1.35), new Point(left.Left, center), new Point(strikeEnd, center));
                         dc.Pop();
                         StrikeCount++;
                     }

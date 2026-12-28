@@ -52,7 +52,16 @@ $sources = @(Get-ChildItem src -Recurse -Filter *.cs | Select-Object -ExpandProp
 $sources += 'artifacts\obj\Config.g.cs'
 $references = 'WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.Security.dll'
 function Build-Executable($destination, $defines, $files) {
-    & "$framework\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ /resource:src/UI/Controls.xaml,Controls.xaml /resource:src/UI/Library.xaml,Library.xaml "/out:$destination" /win32icon:assets/icons/cat.ico "/define:$defines" "/lib:$framework\WPF" "/r:$references" $files
+    $iconResources = @(
+        '/resource:src/UI/Controls.xaml,Controls.xaml',
+        '/resource:src/UI/Library.xaml,Library.xaml',
+        '/resource:assets/icons/agent-claude.png,agent-claude.png',
+        '/resource:assets/icons/agent-codex.png,agent-codex.png',
+        '/resource:assets/icons/agent-antigravity.png,agent-antigravity.png',
+        '/resource:assets/icons/agent-grok.png,agent-grok.png',
+        '/resource:assets/icons/agent-devin.png,agent-devin.png'
+    )
+    & "$framework\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ $iconResources "/out:$destination" /win32icon:assets/icons/cat.ico "/define:$defines" "/lib:$framework\WPF" "/r:$references" $files
     if ($LASTEXITCODE) { throw 'Compilation failed' }
 }
 function Invoke-Sign($targetPath) {
@@ -75,8 +84,19 @@ if ($Test) {
         New-Item -ItemType Directory -Force "$path\assets" | Out-Null
         Copy-Item assets\fonts\* "$path\assets" -Force
         Build-Executable "$path\Tests.exe" "$mode;TEST" ($sources + 'tests\Test.cs')
-        $run = Start-Process "$path\Tests.exe" -ArgumentList '--test' -WorkingDirectory (Resolve-Path $path) -WindowStyle Hidden -Wait -PassThru
-        if ($run.ExitCode) { throw (Get-Content "$path\test-error.txt" -Raw) }
+        $marker = if ($mode -eq 'PREVIEW') { 'test-result.txt' } else { 'paid-test.txt' }
+        $started = [DateTime]::UtcNow
+        $run = Start-Process "$path\Tests.exe" -ArgumentList '--test' -WorkingDirectory (Resolve-Path $path) -WindowStyle Hidden -PassThru
+        if (!$run.WaitForExit(90000)) {
+            $run.Kill()
+            throw "$mode tests timed out"
+        }
+        $result = Get-Item "$path\$marker" -ErrorAction SilentlyContinue
+        if ($run.ExitCode -or !$result -or $result.LastWriteTimeUtc -lt $started) {
+            $errorFile = Get-Item "$path\test-error.txt" -ErrorAction SilentlyContinue
+            if ($errorFile -and $errorFile.LastWriteTimeUtc -ge $started) { throw (Get-Content $errorFile -Raw) }
+            throw "$mode tests did not complete (exit code $($run.ExitCode))"
+        }
         Write-Output "$mode tests passed"
     }
     Copy-Item artifacts\tests\PREVIEW\*.png docs\screenshots -Force
