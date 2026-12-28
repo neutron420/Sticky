@@ -604,7 +604,7 @@ partial class Sticky
         p = pages["Updates"];
         p.Children.Add(new TextBlock
         {
-            Text = Config.Feed.Length == 0 ? "Updates are not configured in this preview build." : "Checks once a day for signed updates.",
+            Text = Config.Feed.Length == 0 ? "Automatic updates are not configured in this build." : "Checks once a day for signed updates.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 14, 0, 0)
         });

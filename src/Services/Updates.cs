@@ -19,7 +19,7 @@ partial class Sticky
         if (Config.Feed.Length == 0)
         {
             if (manual)
-                MessageBox.Show("This preview has no release feed. Install new builds from the dist folder.", "Sticky");
+                MessageBox.Show("Automatic updates are not configured in this build.", "Sticky");
             return;
         }
 
