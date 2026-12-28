@@ -537,6 +537,17 @@ partial class Sticky
         CloseSpecificNote(active,false);
         FromTemplate(null);
         if(active.Body!="" || active.Title!="")throw new Exception("Blank override");
+        var asm = System.Reflection.Assembly.GetExecutingAssembly();
+        foreach (var res in new[] { "PatrickHand-Regular.ttf", "OFL.txt", "User-Guide.md" })
+            if (asm.GetManifestResourceStream(res) == null) throw new Exception("Missing embedded resource: " + res);
+        var guidePath = EnsureEmbeddedAsset("User-Guide.md", Path.Combine(folder, "User-Guide.md"), true);
+        if (guidePath == null || !File.Exists(guidePath) || new FileInfo(guidePath).Length < 100)
+            throw new Exception("Embedded user guide extraction failed");
+        data.Font = 0;
+        cachedHandFont = null;
+        if (!Face().Source.Contains("Patrick Hand")) throw new Exception("Embedded font resolution failed: " + Face().Source);
+        if (Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets")))
+            throw new Exception("Test directory should not contain external assets folder");
         File.WriteAllText("test-result.txt", "Passed " + DateTime.Now);
     }
     static Note CreateFromTemplateCheck()

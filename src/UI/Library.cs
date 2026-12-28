@@ -629,9 +629,13 @@ partial class Sticky
             p.Children.Add(new TextBlock {Text="Support   " + Config.Support, TextWrapping=TextWrapping.Wrap});
         p.Children.Add(Btn("Open user guide", "Read shortcuts and storage details", () =>
         {
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "User-Guide.md");
-            if (File.Exists(path))
-                System.Diagnostics.Process.Start("notepad.exe", "\"" + path + "\"");
+            try
+            {
+                string path = EnsureEmbeddedAsset("User-Guide.md", Path.Combine(folder, "User-Guide.md"), true);
+                if (path != null && File.Exists(path))
+                    System.Diagnostics.Process.Start("notepad.exe", "\"" + path + "\"");
+            }
+            catch { }
         }));
         foreach(var group in pages.Values)
             foreach(var action in group.Children.OfType<Border>().Where(x=>x.Child is TextBlock && x.Cursor==Cursors.Hand)){

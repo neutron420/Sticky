@@ -39,8 +39,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\Sticky.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\User-Guide.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Sticky"; Filename: "{app}\Sticky.exe"; WorkingDir: "{app}"; Comment: "Sticky — Quick edge-docked notes for Windows"

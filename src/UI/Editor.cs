@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -42,9 +43,63 @@ partial class Sticky
         return (Style)XamlReader.Parse(xaml);
     }
 
+    static FontFamily cachedHandFont;
+
+    static string EnsureEmbeddedAsset(string resourceName, string targetPath, bool alwaysRefresh = false)
+    {
+        var asm = System.Reflection.Assembly.GetExecutingAssembly();
+        using (var stream = asm.GetManifestResourceStream(resourceName))
+        {
+            if (stream == null) return null;
+            if (!alwaysRefresh && File.Exists(targetPath) && new FileInfo(targetPath).Length == stream.Length)
+                return targetPath;
+            string dir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            string tmp = targetPath + "." + Process.GetCurrentProcess().Id + ".tmp";
+            try
+            {
+                using (var file = File.Create(tmp)) stream.CopyTo(file);
+                if (File.Exists(targetPath))
+                {
+                    if (alwaysRefresh && File.ReadAllBytes(targetPath).SequenceEqual(File.ReadAllBytes(tmp)))
+                        return targetPath;
+                    File.Delete(targetPath);
+                }
+                File.Move(tmp, targetPath);
+            }
+            catch
+            {
+                if (!File.Exists(targetPath)) throw;
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+            return targetPath;
+        }
+    }
+
     static FontFamily Face()
     {
-        return data.Font == 0 ? new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory), "./assets/#Patrick Hand") : new FontFamily(fonts[data.Font]);
+        if (data.Font != 0) return new FontFamily(fonts[data.Font]);
+        if (cachedHandFont != null) return cachedHandFont;
+        try
+        {
+            string fontDir = Path.Combine(folder, "assets");
+            string fontPath = EnsureEmbeddedAsset("PatrickHand-Regular.ttf", Path.Combine(fontDir, "PatrickHand-Regular.ttf"));
+            EnsureEmbeddedAsset("OFL.txt", Path.Combine(fontDir, "OFL.txt"));
+            if (fontPath != null && File.Exists(fontPath))
+            {
+                string baseUri = fontDir.EndsWith("\\") ? fontDir : fontDir + "\\";
+                cachedHandFont = new FontFamily(new Uri(baseUri, UriKind.Absolute), "./#Patrick Hand");
+                return cachedHandFont;
+            }
+        }
+        catch { }
+        string localAssets = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets");
+        if (File.Exists(Path.Combine(localAssets, "PatrickHand-Regular.ttf")))
+            return cachedHandFont = new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory), "./assets/#Patrick Hand");
+        return new FontFamily("Segoe UI");
     }
 
     static void SyncPrimaryEditor()

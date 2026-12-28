@@ -25,10 +25,9 @@ if ($Organization -or $Benefit) {
     $output = 'dist\Sticky-Paid'
 }
 if ($Stage) { $output = "artifacts\stage\$edition" }
-foreach ($directory in @($output, "$output\assets", 'artifacts\obj', 'artifacts\tests')) {
+foreach ($directory in @($output, 'artifacts\obj', 'artifacts\tests')) {
     New-Item -ItemType Directory -Force $directory | Out-Null
 }
-Copy-Item assets\fonts\* "$output\assets" -Force
 $feed = ''
 $key = ''
 if ($UpdateFeed -or $PublicKey) {
@@ -59,7 +58,10 @@ function Build-Executable($destination, $defines, $files) {
         '/resource:assets/icons/agent-codex.png,agent-codex.png',
         '/resource:assets/icons/agent-antigravity.png,agent-antigravity.png',
         '/resource:assets/icons/agent-grok.png,agent-grok.png',
-        '/resource:assets/icons/agent-devin.png,agent-devin.png'
+        '/resource:assets/icons/agent-devin.png,agent-devin.png',
+        '/resource:assets/fonts/PatrickHand-Regular.ttf,PatrickHand-Regular.ttf',
+        '/resource:assets/fonts/OFL.txt,OFL.txt',
+        '/resource:docs/User-Guide.md,User-Guide.md'
     )
     & "$framework\csc.exe" /nologo /codepage:65001 /target:winexe /optimize+ $iconResources "/out:$destination" /win32icon:assets/icons/cat.ico "/define:$defines" "/lib:$framework\WPF" "/r:$references" $files
     if ($LASTEXITCODE) { throw 'Compilation failed' }
@@ -81,8 +83,8 @@ function Invoke-Sign($targetPath) {
 if ($Test) {
     foreach ($mode in 'PREVIEW','PAID') {
         $path = "artifacts\tests\$mode"
-        New-Item -ItemType Directory -Force "$path\assets" | Out-Null
-        Copy-Item assets\fonts\* "$path\assets" -Force
+        if (Test-Path "$path\assets") { Remove-Item "$path\assets" -Recurse -Force }
+        New-Item -ItemType Directory -Force $path | Out-Null
         Build-Executable "$path\Tests.exe" "$mode;TEST" ($sources + 'tests\Test.cs')
         $marker = if ($mode -eq 'PREVIEW') { 'test-result.txt' } else { 'paid-test.txt' }
         $started = [DateTime]::UtcNow
@@ -103,10 +105,9 @@ if ($Test) {
 }
 Build-Executable "$output\Sticky.exe" $edition.ToUpperInvariant() $sources
 Invoke-Sign "$output\Sticky.exe"
-Copy-Item docs\User-Guide.md $output -Force
 if ($Package) {
     New-Item -ItemType Directory -Force dist | Out-Null
-    Compress-Archive -Path "$output\*" -DestinationPath "dist\Sticky-$edition.zip" -Force
+    Compress-Archive -Path "$output\Sticky.exe" -DestinationPath "dist\Sticky-$edition.zip" -Force
 }
 if ($Installer) {
     $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
