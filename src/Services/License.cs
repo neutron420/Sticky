@@ -133,7 +133,10 @@ partial class Sticky
 #else
         using (var c = new WebClient())
         {
-            c.Headers["Content-Type"] = "application/json";
+            c.Encoding = Encoding.UTF8;
+            c.Headers["Content-Type"] = "application/json; charset=utf-8";
+            c.Headers["Accept"] = "application/json";
+            c.Headers["User-Agent"] = "Sticky/0.5.1";
             string result = await c.UploadStringTaskAsync(new Uri("https://api.polar.sh/v1/customer-portal/license-keys/" + method), "POST", json.Serialize(payload));
             return method == "deactivate" ? null : json.Deserialize<Dictionary<string, object>>(result);
         }
@@ -173,10 +176,17 @@ partial class Sticky
             if (response != null)
             {
                 int code = (int)response.StatusCode;
+                if (code == 400 || code == 422)
+                    return "Polar rejected the activation request (" + code + "). Check your key and try again.";
                 if (code == 403)
                     return "All 3 PC slots for this key are in use, or the key is restricted. Remove an old PC in the Polar customer portal and try again.";
                 if (code == 404)
                     return "Licence key not found for this product. Check that you copied the full key.";
+                if (code == 429)
+                    return "Too many activation attempts. Please wait a minute and try again.";
+                if (code >= 500)
+                    return "Polar is temporarily unavailable (" + code + "). Please try again in a moment.";
+                return "Polar returned an unexpected error (" + code + "). Please try again.";
             }
             return "Could not reach Polar. Check your internet connection and try again.";
         }
