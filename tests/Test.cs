@@ -53,6 +53,10 @@ partial class Sticky
                 Body = "Existing"
             };
             data.Notes.Add(old);
+            OpenAtLaunch(false, false);
+            if (preferences == null || !preferences.IsVisible)
+                throw new Exception("Settings Licence did not open on launch when unactivated");
+            preferences.Close();
             Open(old);
             body.Text = "Edited";
             if (old.Body != "Edited")

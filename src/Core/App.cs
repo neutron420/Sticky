@@ -586,6 +586,7 @@ partial class Sticky
 
     static void OpenAtLaunch(bool libraryRequested, bool firstRun)
     {
+        if (!Allowed()) { Settings(); return; }
         if (libraryRequested) { RevealLibrary(); return; }
         if (firstRun) { Create(); return; }
         if (!data.Resume) return;
